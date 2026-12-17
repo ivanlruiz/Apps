@@ -1,0 +1,70 @@
+# Pruebas del Lector de labios. Las rápidas corren con cada cambio en lip-reader/;
+# la prueba completa en Chromium se lanza a mano: Actions → Probar lector de labios → Run workflow.
+name: Probar lector de labios
+
+on:
+  push:
+    paths:
+      - 'lip-reader/**'
+      - '.github/workflows/lip-reader.yml'
+  pull_request:
+    paths:
+      - 'lip-reader/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lip-reader
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Pruebas rápidas
+        run: npm test
+
+  e2e:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lip-reader
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar ffmpeg, numpy, Pillow y Chromium
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          python -m pip install numpy pillow
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Generar los videos de prueba
+        run: python tests/e2e/make_videos.py
+
+      - name: Probar la app en Chromium
+        run: |
+          mkdir -p capturas
+          SHOTS=capturas node tests/e2e/e2e.mjs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: lip-reader/capturas

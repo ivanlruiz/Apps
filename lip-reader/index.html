@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lector de labios</title>
+  <meta name="description" content="Lee los labios con la cámara del celular o en videos. Aprende las frases que le enseñas y funciona sin internet; las imágenes no salen del dispositivo.">
+  <meta name="theme-color" content="#0a2540">
+  <!-- Solo se descargan MediaPipe (jsDelivr) y el modelo de la cara (Google). Nada más sale de la página. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com blob: data:; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1><img src="icons/icon.svg" alt="" width="30" height="30"> Lector de labios</h1>
+  </header>
+
+  <main>
+    <!-- ===================== EN VIVO ===================== -->
+    <section class="view" id="view-vivo" data-view="vivo" aria-labelledby="tab-vivo">
+      <div class="notice" id="live-empty" hidden>
+        <p><strong>Primero enséñale algunas frases.</strong> La app aprende las frases que tú eliges: grábate diciendo cada una unas veces y después las reconocerá.</p>
+        <button class="btn primary" type="button" data-goto="frases">Ir a Frases</button>
+      </div>
+
+      <div class="stage cover" id="live-stage">
+        <video id="live-video" playsinline muted></video>
+        <canvas class="overlay" id="live-overlay"></canvas>
+        <p class="stage-msg" id="live-msg">Toca <strong>Empezar</strong> para leer los labios con la cámara.</p>
+      </div>
+
+      <div class="controls">
+        <button class="btn primary big" type="button" id="live-start">Empezar</button>
+        <button class="btn round" type="button" id="live-flip" aria-label="Cambiar de cámara" title="Cambiar de cámara"></button>
+        <button class="btn round" type="button" id="live-voice" aria-pressed="true" aria-label="Decir en voz alta" title="Decir en voz alta"></button>
+      </div>
+
+      <div class="mouth-row">
+        <canvas class="mouth" id="live-mouth" aria-label="Boca ampliada"></canvas>
+        <div class="meter-box">
+          <div class="meter" aria-hidden="true"><span id="live-meter"></span></div>
+          <p class="hint" id="live-hint">La cámara está apagada.</p>
+        </div>
+      </div>
+
+      <div class="result" id="live-result" aria-live="polite">
+        <p class="result-text" id="live-text">—</p>
+        <p class="result-sub" id="live-sub">Aquí aparecerá lo que digas.</p>
+        <div class="chips" id="live-alts"></div>
+        <button class="btn ghost small" type="button" id="live-fix" hidden>Corregir</button>
+      </div>
+
+      <div class="history-head" id="live-history-head" hidden>
+        <h2>Lo que dijiste</h2>
+        <button class="btn ghost small" type="button" id="live-clear">Borrar</button>
+      </div>
+      <ol class="history" id="live-history"></ol>
+    </section>
+
+    <!-- ===================== VIDEO ===================== -->
+    <section class="view" id="view-video" data-view="video" aria-labelledby="tab-video" hidden>
+      <div class="file-row">
+        <label class="btn primary">
+          <input type="file" id="video-file" accept="video/*" hidden>
+          Elegir video
+        </label>
+        <span class="file-name" id="video-name"></span>
+      </div>
+
+      <div class="notice" id="video-intro">
+        <p>Elige un video en el que se vea bien la cara. La app busca los momentos en que la persona habla y:</p>
+        <ul>
+          <li>reconoce las frases que le enseñaste,</li>
+          <li>te deja verlos en cámara lenta con la boca ampliada para escribir tú lo que dice,</li>
+          <li>aprende de lo que escribes (botón <strong>Enseñar</strong>),</li>
+          <li>y exporta todo como subtítulos.</li>
+        </ul>
+        <p class="muted">El video no sale de tu dispositivo.</p>
+      </div>
+
+      <div id="player" hidden>
+        <div class="stage contain" id="video-stage">
+          <video id="video-el" controls playsinline preload="auto"></video>
+          <canvas class="overlay" id="video-overlay"></canvas>
+          <p class="pick-msg" id="video-pick-msg" hidden>Toca la cara de la persona que quieres leer.</p>
+        </div>
+
+        <div class="mouth-row">
+          <canvas class="mouth" id="video-mouth" aria-label="Boca ampliada"></canvas>
+          <div class="player-options">
+            <label class="field inline">Velocidad
+              <select id="video-rate">
+                <option value="1">1×</option>
+                <option value="0.75">0,75×</option>
+                <option value="0.5">0,5×</option>
+                <option value="0.25">0,25×</option>
+              </select>
+            </label>
+            <label class="switch"><input type="checkbox" id="video-loop"> Repetir el fragmento</label>
+            <label class="switch"><input type="checkbox" id="video-subs"> Ver subtítulos</label>
+          </div>
+        </div>
+
+        <div class="analyze-box">
+          <div class="row">
+            <button class="btn primary" type="button" id="video-analyze">Analizar video</button>
+            <button class="btn ghost" type="button" id="video-cancel" hidden>Cancelar</button>
+            <button class="btn ghost" type="button" id="video-pick" hidden>Elegir persona</button>
+          </div>
+          <div class="progress" id="video-progress" hidden><span></span></div>
+          <p class="hint" id="video-status"></p>
+        </div>
+
+        <ol class="segments" id="segments"></ol>
+        <datalist id="phrase-options"></datalist>
+
+        <div class="export" id="video-export" hidden>
+          <button class="btn" type="button" id="video-srt">Descargar subtítulos (.srt)</button>
+          <button class="btn" type="button" id="video-txt">Descargar texto (.txt)</button>
+          <button class="btn ghost" type="button" id="video-copy">Copiar texto</button>
+          <button class="btn ghost" type="button" id="video-rerun">Volver a reconocer</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== FRASES ===================== -->
+    <section class="view" id="view-frases" data-view="frases" aria-labelledby="tab-frases" hidden>
+      <div class="stats" id="stats">
+        <p class="stats-num" id="stats-num">—</p>
+        <div>
+          <p class="stats-label">Precisión estimada</p>
+          <p class="hint" id="stats-detail">Agrega al menos dos frases y grábate diciendo cada una.</p>
+        </div>
+        <ul class="confusions" id="confusions"></ul>
+      </div>
+
+      <form class="add-row" id="add-form" autocomplete="off">
+        <label class="sr-only" for="new-phrase">Nueva frase</label>
+        <input type="text" id="new-phrase" maxlength="80" placeholder="Escribe una frase, por ejemplo «tengo sed»" enterkeyhint="done">
+        <button class="btn primary" type="submit">Agregar</button>
+      </form>
+      <div class="chips" id="suggestions" aria-label="Sugerencias"></div>
+
+      <ul class="phrase-list" id="phrase-list"></ul>
+      <p class="empty" id="phrases-empty">Todavía no hay frases. Escribe una arriba o toca una sugerencia.</p>
+
+      <div class="notice tips">
+        <p><strong>Para que acierte más:</strong></p>
+        <ul>
+          <li>Elige frases que se vean distintas en la boca: «agua» y «baño» se distinguen mejor que «paso» y «vaso».</li>
+          <li>Grábate con buena luz, de frente y con la cara cerca de la cámara.</li>
+          <li>Graba cada frase al menos 3 veces, mejor 5. Si se confunde, graba más ejemplos.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ===================== AJUSTES ===================== -->
+    <section class="view" id="view-ajustes" data-view="ajustes" aria-labelledby="tab-ajustes" hidden>
+      <div class="card">
+        <h2>Voz</h2>
+        <label class="switch"><input type="checkbox" id="set-speak"> Decir en voz alta lo que reconoce</label>
+        <label class="field">Voz <select id="set-voice"></select></label>
+        <label class="field">Velocidad de la voz
+          <input type="range" id="set-rate" min="0.6" max="1.5" step="0.1">
+        </label>
+        <button class="btn" type="button" id="set-test-voice">Probar la voz</button>
+        <p class="hint" id="set-voice-none" hidden>Este navegador no tiene voces en español.</p>
+      </div>
+
+      <div class="card">
+        <h2>Detección</h2>
+        <label class="field">Sensibilidad para notar que hablas
+          <input type="range" id="set-sens" min="0" max="1" step="0.05">
+          <span class="range-labels"><span>Poca</span><span>Mucha</span></span>
+        </label>
+        <p class="hint">Súbela si no nota cuando hablas; bájala si «lee» frases cuando no dices nada.</p>
+        <label class="field">Ejemplos por frase al grabar
+          <select id="set-reps">
+            <option value="3">3</option><option value="4">4</option><option value="5">5</option>
+            <option value="6">6</option><option value="8">8</option><option value="10">10</option>
+          </select>
+        </label>
+        <label class="switch"><input type="checkbox" id="set-lips"> Dibujar el contorno de los labios</label>
+        <label class="switch"><input type="checkbox" id="set-gpu"> Usar la tarjeta gráfica (más rápido)</label>
+        <p class="hint">Si la cara no se detecta bien, desactiva la tarjeta gráfica y recarga la página.</p>
+      </div>
+
+      <div class="card">
+        <h2>Tus datos</h2>
+        <p>Las frases y los ejemplos se guardan solo en este navegador. Guarda una copia para pasarlos a otro dispositivo o por si borras los datos del navegador.</p>
+        <div class="row wrap">
+          <button class="btn" type="button" id="set-export">Guardar copia (.json)</button>
+          <label class="btn">
+            <input type="file" id="set-import" accept="application/json,.json" hidden>
+            Cargar copia
+          </label>
+          <button class="btn danger" type="button" id="set-clear">Borrar todo</button>
+        </div>
+        <p class="hint" id="set-storage"></p>
+      </div>
+
+      <div class="card help">
+        <h2>Cómo funciona</h2>
+        <p>La app busca tu cara en cada imagen de la cámara o del video y mide la forma de los labios y la mandíbula. Cuando la boca se mueve y vuelve a quedarse quieta, compara ese movimiento con los ejemplos que grabaste y elige la frase más parecida.</p>
+        <h2>Qué puede y qué no</h2>
+        <ul>
+          <li>Reconoce solo las frases que le enseñaste, y mejor con la persona que grabó los ejemplos.</li>
+          <li>Muchos sonidos se ven iguales en los labios (p, b y m, por ejemplo): frases muy parecidas se confunden.</li>
+          <li>Leer cualquier frase, sin enseñársela antes, necesita un modelo de IA grande en una computadora. Esa parte llegará más adelante.</li>
+        </ul>
+        <h2>Privacidad</h2>
+        <p>Todo se procesa en tu dispositivo. Ni la cámara, ni los videos, ni tus frases se envían a ningún sitio. La primera vez se descargan el detector de caras (MediaPipe, de Google) y su modelo, unos 6 MB; después la app funciona sin internet.</p>
+        <p class="muted" id="set-version"></p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs" role="tablist" aria-label="Secciones">
+    <button role="tab" id="tab-vivo" data-tab="vivo" aria-controls="view-vivo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      <span>En vivo</span>
+    </button>
+    <button role="tab" id="tab-video" data-tab="video" aria-controls="view-video">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg>
+      <span>Video</span>
+    </button>
+    <button role="tab" id="tab-frases" data-tab="frases" aria-controls="view-frases">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      <span>Frases</span>
+    </button>
+    <button role="tab" id="tab-ajustes" data-tab="ajustes" aria-controls="view-ajustes">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
+      <span>Ajustes</span>
+    </button>
+  </nav>
+
+  <!-- Grabar ejemplos de una frase -->
+  <dialog class="sheet full" id="recorder" aria-labelledby="rec-title">
+    <div class="sheet-head">
+      <h2 id="rec-title">Enseñar «<span id="rec-phrase"></span>»</h2>
+      <button class="btn round ghost" type="button" id="rec-close" aria-label="Cerrar"></button>
+    </div>
+    <div class="stage cover" id="rec-stage">
+      <video id="rec-video" playsinline muted></video>
+      <canvas class="overlay" id="rec-overlay"></canvas>
+      <p class="stage-msg" id="rec-msg">Abriendo la cámara…</p>
+      <div class="flash" id="rec-flash"></div>
+    </div>
+    <div class="mouth-row">
+      <canvas class="mouth" id="rec-mouth" aria-label="Boca ampliada"></canvas>
+      <div class="meter-box">
+        <div class="meter" aria-hidden="true"><span id="rec-meter"></span></div>
+        <p class="hint" id="rec-hint"></p>
+      </div>
+    </div>
+    <p class="rec-instructions" id="rec-instructions"></p>
+    <div class="rec-progress" id="rec-dots" aria-live="polite"></div>
+    <div class="controls">
+      <button class="btn hold" type="button" id="rec-hold">Mantén pulsado mientras hablas</button>
+      <button class="btn round" type="button" id="rec-flip" aria-label="Cambiar de cámara" title="Cambiar de cámara"></button>
+    </div>
+    <div class="row end">
+      <button class="btn ghost" type="button" id="rec-undo" disabled>Deshacer el último</button>
+      <button class="btn primary" type="button" id="rec-done">Listo</button>
+    </div>
+  </dialog>
+
+  <!-- Ejemplos guardados de una frase -->
+  <dialog class="sheet" id="examples-dlg" aria-labelledby="ex-title">
+    <div class="sheet-head">
+      <h2 id="ex-title">Ejemplos de «<span id="ex-phrase"></span>»</h2>
+      <button class="btn round ghost" type="button" id="ex-close" aria-label="Cerrar"></button>
+    </div>
+    <p class="hint">Cada dibujo repite el movimiento de los labios que se grabó. Borra los que estén mal (por ejemplo, si no dijiste la frase).</p>
+    <ul class="examples" id="ex-list"></ul>
+  </dialog>
+
+  <div class="loader" id="loader" hidden>
+    <div class="loader-box" role="status">
+      <p id="loader-text">Preparando el detector de caras…</p>
+      <div class="progress"><span id="loader-bar"></span></div>
+      <p class="hint">Solo la primera vez: unos 6 MB.</p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>
