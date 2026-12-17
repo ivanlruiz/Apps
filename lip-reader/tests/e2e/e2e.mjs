@@ -160,9 +160,9 @@ try {
     if (name === 'dos') await shot(s.page, 'grabar');
     await s.page.click('#rec-done');
     await s.page.waitForSelector('#recorder:not([open])', { state: 'attached' });
-    const meta = await row.locator('.phrase-meta').innerText();
-    console.log(`  ${name}: ${meta.replace(/\s+/g, ' ')}`);
-    assert.match(meta, /[5-9] ejemplos/);
+    const meta = row.locator('.phrase-meta');
+    await meta.filter({ hasText: /([5-9]|\d\d) ejemplos/ }).waitFor({ timeout: 10000 });
+    console.log(`  ${name}: ${(await meta.innerText()).replace(/\s+/g, ' ')}`);
     await close(s);
   }
 

@@ -310,12 +310,12 @@ export function initTrain(app) {
   async function closeRecorder() {
     session?.stop();
     session = null;
-    if (dlg.open) dlg.close();
-    if (recorded.length) {
-      await app.reload();
-      toast(`Guardados ${recorded.length} ejemplos de «${phrase.text}».`);
-    }
+    const saved = recorded.length;
     recorded = [];
+    // Primero se actualiza la lista, para que al cerrar ya muestre los ejemplos nuevos.
+    if (saved) await app.reload();
+    if (dlg.open) dlg.close();
+    if (saved) toast(`Guardados ${saved} ejemplos de «${phrase.text}».`);
   }
 
   $('#rec-close').addEventListener('click', closeRecorder);
