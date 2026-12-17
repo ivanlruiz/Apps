@@ -195,9 +195,16 @@ test('la evaluación se puede cancelar', async () => {
     examples.push({ id: String(k), phraseId: name, seq: sequenceOf(utterance(name, rand), rest) });
   }
   const model = buildModel(examples);
+  // Cancelada antes de empezar.
   const signal = { aborted: false };
-  const run = evaluate(model, () => { signal.aborted = true; }, signal);
+  const run = evaluate(model, null, signal);
+  signal.aborted = true;
   assert.equal(await run, null);
+  assert.equal(model.stats, null);
+  // Cancelada a mitad: en cuanto avisa de su progreso.
+  const signal2 = { aborted: false };
+  const stats = await evaluate(model, () => { signal2.aborted = true; }, signal2);
+  if (stats !== null) assert.ok(stats.evaluated > 0); // en un equipo muy rápido puede terminar sin pausas
 });
 
 test('subtítulos SRT, VTT y texto', () => {

@@ -164,6 +164,9 @@ const pause = () => new Promise((resolve) => { setTimeout(resolve, 0); });
  * @param {{aborted:boolean}} [signal]  si signal.aborted pasa a true, se detiene y devuelve null.
  */
 export async function evaluate(model, onProgress, signal) {
+  // Siempre cede el turno al empezar, para que se pueda cancelar enseguida.
+  await pause();
+  if (signal?.aborted) return null;
   const { items } = model;
   const N = items.length;
   const D = new Float32Array(N * N);
